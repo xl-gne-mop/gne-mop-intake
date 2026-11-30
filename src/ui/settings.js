@@ -7,6 +7,13 @@ import { pilotIdsSet, PILOT_NEEDS_IDS } from '../pilot/log.js';
 import { allEntries } from '../lib/library.js';
 import { vCompanies } from './companies.js';
 
+/* ---------- problem report ---------- */
+// One tap makes the report and shows it; Send / Copy then use the text already on screen (iPhone only allows
+// sharing and copying straight from a tap, not after waiting for the phone's storage).
+function reportBox(){
+ if(S.report==null)return `<div class="rcard"><h2>Something not working?</h2><p class="small">Make a problem report and send it to JK. It says what the app is waiting on and why. It has no photos, no request details and no passwords.</p><button class="btn pri" data-a="report">Make a problem report</button></div>`;
+ return `<div class="rcard"><h2>Problem report</h2><p class="small">Send it to JK by text or email. You can read it first.</p><textarea id="reportText" readonly rows="10" aria-label="Problem report">${esc(S.report)}</textarea><div class="wnav">${navigator.share?'<button class="btn pri" data-a="reportShare">Send…</button>':''}<button class="btn${navigator.share?'':' pri'}" data-a="reportCopy">Copy</button><a class="btn" href="mailto:?subject=${encodeURIComponent('MOP Intake problem report')}&amp;body=${encodeURIComponent(S.report.slice(0,1800))}">Email</a><button class="btn" data-a="reportClose">Done</button></div></div>`}
+
 /* ---------- settings ---------- */
 function vSettings(){const c=cfg(),ed=S.canEdit,rl=c.rules;
  const tabs=`<div class="tabs">${['General','Projects','Library','Backup','Companies'].map((t,i)=>`<button class="chip ${S.setTab===i?'on':''}" data-a="stab" data-i="${i}">${t}</button>`).join('')}</div>`;
@@ -22,7 +29,7 @@ function vSettings(){const c=cfg(),ed=S.canEdit,rl=c.rules;
  if(S.setTab===3)return `<h1>Settings</h1>${tabs}<div id="backupbox"></div>`;
  if(S.setTab===4)return vCompanies(tabs);
  const note=k=>c.notes&&c.notes[k]?`<small>${esc(c.notes[k])}</small>`:'';
- return `<h1>Settings</h1>${tabs}<p class="sub">These come from lists.json in the Drive config folder. JK changes them there; this screen only shows them.${S.configMsg?` <b>${esc(S.configMsg)}</b>`:''}</p><div class="sheet">
+ return `<h1>Settings</h1>${tabs}<p class="sub">These come from lists.json in the Drive config folder. JK changes them there; this screen only shows them.${S.configMsg?` <b>${esc(S.configMsg)}</b>`:''}</p>${reportBox()}<div class="sheet">
   <dl class="kv"><dt>Signed in as</dt><dd>${esc(S.uid||'Not signed in yet')}${ed?' · editor':''}${S.uid?' <button class="btn sm" data-a="signout">Sign out</button>':''}</dd>
   ${S.signoutAsk?`<dt></dt><dd class="note warn">${esc(S.signoutAsk)} changes are not synced yet. Export a backup first?<div class="wnav"><button class="btn sm pri" data-a="signoutBackup">Export backup</button><button class="btn sm red" data-a="signoutForce">Sign out anyway</button><button class="btn sm" data-a="signoutCancel">Cancel</button></div></dd>`:''}
   <dt>Smartsheet</dt><dd>${S.session&&S.session.smartsheet.ready()?`${SYNC.ssConnected?'<p class="small">Connected on this phone.</p>':''}${SYNC.ssError?`<p class="syncmsg bad" role="status">${esc(SYNC.ssError)}</p>`:''}<button class="btn sm" data-a="ssConnect">${SYNC.ssConnected?'Connect Smartsheet again':'Connect Smartsheet'}</button>`:'Smartsheet not connected yet'}</dd>

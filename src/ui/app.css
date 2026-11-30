@@ -17,7 +17,7 @@ a{color:var(--navyi)}
 #banners:not(:empty){padding-top:var(--sat)}
 body{padding-left:var(--sal);padding-right:var(--sar)}
 .top .row{display:flex;align-items:center;gap:14px;padding:10px max(4vw,14px) 8px}
-.top .logo{height:38px;width:auto;flex:none;background:#fff;border-radius:3px;padding:2px 4px}
+.top .logo{height:38px;width:38px;flex:none;border-radius:6px;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
 .top .ttl{flex:1;line-height:1.15}.top .ttl b{display:block;color:var(--ink);font-size:19px}.top .ttl span{font-size:13px;color:var(--mut)}
 .top .who{font-size:13px;color:var(--mut);text-align:right}
 .rule{height:6px;background:linear-gradient(var(--gold) 0 4px,#8A2C0F 4px 6px)}
@@ -27,7 +27,7 @@ nav a.on{opacity:1;font-weight:700;border-bottom-color:var(--gold)}
 main{max-width:1180px;margin:0 auto;padding:20px max(4vw,14px) calc(60px + var(--sab))}
 .note{background:var(--goldz);color:var(--goldi);padding:10px 14px;border-radius:4px;margin-bottom:14px;font-size:14px}
 .note.info{background:var(--zone);color:var(--navyi)}.note.ok{background:var(--tealz);color:var(--teal)}.note.err{background:var(--brickz);color:var(--brick)}
-.btn{font:700 15px "Trebuchet MS","Segoe UI",sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.btn{font:700 15px "Trebuchet MS","Segoe UI",Arial,"Liberation Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:4px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .btn.pri{background:var(--navyb);border-color:var(--navyb);color:#fff}
 .btn.red{color:var(--brick);border-color:var(--brick)}
 .btn.sm{min-height:36px;padding:0 12px;font-size:14px}
@@ -39,7 +39,7 @@ main{max-width:1180px;margin:0 auto;padding:20px max(4vw,14px) calc(60px + var(-
 .f>span{display:block;font-size:14px;font-weight:700;color:var(--ink);margin-bottom:5px}
 .f small{display:block;color:var(--mut);font-size:13px;margin-top:4px}
 .rq{color:var(--brick)}
-input,select,textarea{width:100%;font:16px "Trebuchet MS","Segoe UI",sans-serif;padding:11px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);min-height:44px}
+input,select,textarea{width:100%;font:16px "Trebuchet MS","Segoe UI",Arial,"Liberation Sans",sans-serif;padding:11px 12px;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);min-height:44px}
 textarea{resize:vertical;line-height:1.45}
 .ta{position:relative}.ta textarea{padding-right:52px}
 .mic{position:absolute;right:6px;top:6px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--zone);color:var(--navyi);cursor:pointer;display:grid;place-items:center}
@@ -50,14 +50,14 @@ textarea{resize:vertical;line-height:1.45}
 .ck{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer;color:var(--ink)}
 .ck input{width:22px;height:22px;min-height:0;flex:none;margin-top:1px;accent-color:var(--navy)}
 .seg{display:inline-flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.seg button,.chip{border:1px solid var(--line);border-radius:4px;padding:8px 14px;font:400 14px "Trebuchet MS","Segoe UI",sans-serif;cursor:pointer;background:var(--bg);color:var(--ink);min-height:40px}
+.seg button,.chip{border:1px solid var(--line);border-radius:4px;padding:8px 14px;font:400 14px "Trebuchet MS","Segoe UI",Arial,"Liberation Sans",sans-serif;cursor:pointer;background:var(--bg);color:var(--ink);min-height:40px}
 .seg button.on,.chip.on{background:var(--navyb);border-color:var(--navyb);color:#fff;font-weight:700}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
 .steps{display:flex;gap:4px;overflow-x:auto;padding:4px 0 14px}
-.steps button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;padding:8px 12px;font:400 14px "Trebuchet MS","Segoe UI",sans-serif;cursor:pointer;min-height:40px;display:flex;gap:6px;align-items:center}
+.steps button{flex:none;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:4px;padding:8px 12px;font:400 14px "Trebuchet MS","Segoe UI",Arial,"Liberation Sans",sans-serif;cursor:pointer;min-height:40px;display:flex;gap:6px;align-items:center}
 .steps button.on{background:var(--navyb);color:#fff;border-color:var(--navyb);font-weight:700}
 .steps .n{font-weight:700;color:var(--brick)}.steps button.on .n{color:var(--gold)}
-.cnt{background:var(--brick);color:#fff;border-radius:999px;font:700 11px "Trebuchet MS",sans-serif;padding:1px 6px}
+.cnt{background:var(--brick);color:#fff;border-radius:999px;font:700 11px "Trebuchet MS",Arial,"Liberation Sans",sans-serif;padding:1px 6px}
 .sheet{--pad:clamp(16px,3vw,28px);border:1px solid var(--line);border-radius:4px;max-width:800px;padding:0 var(--pad) var(--pad);overflow:hidden}
 .sheet>h2:first-child{background:var(--navy);color:#fff;margin:0 calc(var(--pad)*-1) 16px;padding:13px var(--pad)}
 .sub{color:var(--mut);font-size:14px;margin:0 0 18px}
@@ -74,11 +74,11 @@ textarea{resize:vertical;line-height:1.45}
 .wnav{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 18px}
 .stat{background:var(--zone);border-radius:4px;padding:12px 14px;border-top:3px solid var(--navyb)}
-.stat b{display:block;font:700 clamp(24px,4vw,32px)/1 "Trebuchet MS",sans-serif;color:var(--ink);margin-bottom:4px}
+.stat b{display:block;font:700 clamp(24px,4vw,32px)/1 "Trebuchet MS",Arial,"Liberation Sans",sans-serif;color:var(--ink);margin-bottom:4px}
 .stat span{font-size:13px;color:var(--mut)}.stat.alert{border-top-color:#8A2C0F}.stat.alert b{color:var(--brick)}
 .card{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 14px;padding:14px 4px;border-top:1px solid var(--line);text-decoration:none;color:inherit}
 .card:hover{background:var(--zone)}
-.card .d{font:700 19px/1.1 "Trebuchet MS",sans-serif;color:var(--ink);white-space:nowrap}.card .d small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.card .d{font:700 19px/1.1 "Trebuchet MS",Arial,"Liberation Sans",sans-serif;color:var(--ink);white-space:nowrap}.card .d small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
 .card .t{font-weight:700;color:var(--ink)}.card .m{font-size:13px;color:var(--mut)}
 .pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:3px;background:var(--zone);color:var(--navyi);white-space:nowrap}
 .pill.red{background:var(--brickz);color:var(--brick)}.pill.amb{background:var(--goldz);color:var(--goldi)}.pill.ok{background:var(--tealz);color:var(--teal)}
@@ -125,7 +125,7 @@ pre.pk{white-space:pre-wrap;background:var(--zone);padding:12px;border-radius:4p
 #mk .edit{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 #mk .go{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px}
 #mk .tr{display:flex;gap:6px}
-#mk .tb button,#mk .tb select{min-height:48px;border-radius:6px;border:1px solid #3b5a6b;background:#0d3a4f;color:#fff;font:700 16px "Trebuchet MS",sans-serif;padding:0 8px;cursor:pointer;touch-action:manipulation}
+#mk .tb button,#mk .tb select{min-height:48px;border-radius:6px;border:1px solid #3b5a6b;background:#0d3a4f;color:#fff;font:700 16px "Trebuchet MS",Arial,"Liberation Sans",sans-serif;padding:0 8px;cursor:pointer;touch-action:manipulation}
 #mk .tb button[aria-label]{font-size:24px;line-height:1}
 #mk .tb button.on{background:var(--gold);border-color:var(--gold);color:#022F41}
 #mk .tb button.save{background:#fff;color:#022F41;font-size:18px}
@@ -155,10 +155,10 @@ pre.pk{white-space:pre-wrap;background:var(--zone);padding:12px;border-radius:4p
 /* pilot additions 11/25/26 */
 body.big .seg button,body.big .chip{min-height:48px;font-size:16px;padding:10px 16px}body.big .btn{min-height:48px}body.big .btn.sm{min-height:48px}
 .seg button.dk,.chip.dk{border-style:dashed;color:var(--goldi)}.seg button.dk.on,.chip.dk.on{background:var(--goldz);border-color:var(--gold);color:var(--goldi);font-weight:700}
-.tier{display:inline-block;font:700 13px "Trebuchet MS",sans-serif;padding:4px 10px;border-radius:3px;border:1px solid currentColor}
+.tier{display:inline-block;font:700 13px "Trebuchet MS",Arial,"Liberation Sans",sans-serif;padding:4px 10px;border-radius:3px;border:1px solid currentColor}
 .tier.t1{color:var(--teal)}.tier.t2{color:var(--goldi)}.tier.t3{color:var(--brick)}
 .dguide{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px;font-size:13px}.dguide span{padding:4px 9px;border-radius:3px;background:var(--zone);color:var(--mut)}.dguide span.on{background:var(--tealz);color:var(--teal);font-weight:700}.dguide span.on::before{content:"✓ "}
-.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.tag{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--navyi);color:var(--navyi);border-radius:3px;padding:3px 4px 3px 9px;font-size:14px;font-weight:700}.tag button{border:0;background:var(--zone);color:var(--navyi);font:400 12px "Trebuchet MS",sans-serif;padding:4px 7px;border-radius:3px;cursor:pointer;min-height:30px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}.tag{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--navyi);color:var(--navyi);border-radius:3px;padding:3px 4px 3px 9px;font-size:14px;font-weight:700}.tag button{border:0;background:var(--zone);color:var(--navyi);font:400 12px "Trebuchet MS",Arial,"Liberation Sans",sans-serif;padding:4px 7px;border-radius:3px;cursor:pointer;min-height:30px}
 .qz{border-left:4px solid var(--gold);background:var(--goldz);border-radius:4px;padding:12px 14px;margin:0 0 14px}.qz>b{color:var(--ink)}
 .help ol{padding-left:22px}.help li{margin-bottom:8px;color:var(--ink)}.help h3{margin-top:22px}
 @media print{.top,nav,.wnav,.noprint{display:none!important}main{padding:0}}
@@ -259,7 +259,7 @@ details.rec { margin-top: 6px; } details.rec input { margin: 4px 0; }
 .muted{color:#6b7480}
 /* Type-ahead suggestions under a field (src/ui/autocomplete.js) */
 .acl{display:flex;flex-direction:column;border:1px solid var(--line);border-top:0;border-radius:0 0 4px 4px;background:var(--bg);margin-top:-1px}
-.aco{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;min-height:48px;padding:6px 12px;border:0;border-top:1px solid var(--line);background:var(--bg);color:var(--ink);font:400 16px "Trebuchet MS","Segoe UI",sans-serif;cursor:pointer;width:100%}
+.aco{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;min-height:48px;padding:6px 12px;border:0;border-top:1px solid var(--line);background:var(--bg);color:var(--ink);font:400 16px "Trebuchet MS","Segoe UI",Arial,"Liberation Sans",sans-serif;cursor:pointer;width:100%}
 .aco:first-child{border-top:0}.aco:hover,.aco:focus-visible{background:var(--zone)}.aco:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .aco small{display:block;margin:0;font-size:13px;color:var(--mut)}
 
@@ -270,6 +270,7 @@ details.rec { margin-top: 6px; } details.rec input { margin: 4px 0; }
 }
 /* Messages never block a tap, and in the mark-up editor they float above the bottom button bar. */
 .toast{pointer-events:none}
+.toast.act{pointer-events:auto;display:flex;align-items:center;gap:12px}.toast.act .btn{min-height:48px;background:#fff;color:var(--navy);border-color:#fff}
 body:has(#mk:not([hidden])) .toast{bottom:calc(150px + var(--sab))}
 @media (orientation:landscape) and (max-height:500px){body:has(#mk:not([hidden])) .toast{bottom:calc(16px + var(--sab))}}
 
@@ -281,3 +282,5 @@ body:has(#mk:not([hidden])) .toast{bottom:calc(150px + var(--sab))}
 .syncp .dests b{display:block;color:var(--ink);font-size:15px}.syncp .dests small{color:var(--mut);font-size:13px}
 .syncp .btn{min-height:48px}
 .syncp details.legend summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--navyi)}
+
+.rcard{border:1px solid var(--line);border-radius:4px;max-width:800px;padding:0 16px 16px;margin-bottom:12px}.rcard h2{font-size:18px;margin:14px 0 6px}.rcard textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto}

@@ -1,7 +1,7 @@
 // GNE MOP Intake service worker (hand-written). The build fills CACHE and PRECACHE.
 // - App shell + vendor files: precached, served cache-first (the app works with no signal).
 // - Google, Smartsheet and Worker calls: other origins, never intercepted (network-only).
-const CACHE = 'mop-shell-21e61a74cd5c4a92';
+const CACHE = 'mop-shell-748f3500edb95195';
 const PRECACHE = [
  "./",
  "./config.js",
@@ -18,6 +18,7 @@ const PRECACHE = [
  "./icons/apple-touch-icon.png",
  "./icons/icon-192.png",
  "./icons/icon-512.png",
+ "./icons/mark.svg",
  "./icons/maskable-512.png",
  "./index.html",
  "./manifest.webmanifest",
@@ -92,9 +93,12 @@ const PRECACHE = [
  "./src/store/backup.js",
  "./src/store/db.js",
  "./src/store/errors.js",
+ "./src/store/freeSpace.js",
  "./src/store/outbox.js",
  "./src/store/requests.js",
  "./src/store/settings.js",
+ "./src/support/errlog.js",
+ "./src/support/report.js",
  "./src/sync/engine.js",
  "./src/sync/flags.js",
  "./src/sync/google-api.js",

@@ -3,6 +3,9 @@ import { needsInstallGate, renderInstallGate } from './pwa/installGate.js';
 import { openStore } from './store/db.js';
 import { registerServiceWorker } from './pwa/register.js';
 import { startApp } from './ui/app.js';
+import { captureErrors, logError } from './support/errlog.js';
+
+captureErrors();
 
 // Publish the sticky header's height as --hdr so other sticky bars (import review) stop below it, not under it.
 function trackHeader() {
@@ -18,4 +21,4 @@ async function boot() {
   // navigator.storage.persist() is asked right after sign-in (src/sync/status.js afterSignIn).
   await startApp();
 }
-boot().catch(err => { document.getElementById('app').innerHTML = '<p class="empty">The app could not start. Close it and open it again.</p>'; console.error(err); });
+boot().catch(err => { logError((err && err.message) || String(err), 'start'); document.getElementById('app').innerHTML = '<p class="empty">The app could not start. Close it and open it again.</p>'; console.error(err); });

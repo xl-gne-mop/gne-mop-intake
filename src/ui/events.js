@@ -1,7 +1,7 @@
 // Events and routing.
 // Ported from reference/rebuild-4/index.html (r4:671-773).
 import { refreshSyncPanel } from './syncPanel.js';
-import { R, S, STEPS, STATUSES, SIDE, UTIL, GROUPS, SYSTEM_CODES, LOTO_CATS, CAT_MAP, CONTACT_ROLES, APPROVER_ROLES, ICON_MIC, $, esc, clone, uidGen, cfg, proj, safeUrl, pad3, mopLabel, toast, now, fS, fL, isoDay, pdDay, fromIso, fileUrl, D, render } from '../core/state.js';
+import { R, S, STEPS, STATUSES, SIDE, UTIL, GROUPS, SYSTEM_CODES, LOTO_CATS, CAT_MAP, CONTACT_ROLES, APPROVER_ROLES, ICON_MIC, $, esc, clone, uidGen, cfg, proj, safeUrl, pad3, mopLabel, toast, toastUndo, now, fS, fL, isoDay, pdDay, fromIso, fileUrl, D, render } from '../core/state.js';
 import { resolveConflict } from '../sync/wire.js';
 import { ensureX, newRecord, normReq, gapsFor } from '../core/record.js';
 import { saveReq } from '../core/save.js';
@@ -16,6 +16,7 @@ import { saveLib, removeLib } from '../library/local.js';
 import { setSetting } from '../store/settings.js';
 import { saveFile } from '../util/download.js';
 import { signOut } from '../auth/signout.js';
+import { buildReport } from '../support/report.js';
 import { countOutbox } from '../store/outbox.js';
 import { exportBackup } from '../store/backup.js';
 import { tok, autoPick, libForImpact, addLibImpacts } from '../lib/library.js';
@@ -38,6 +39,7 @@ const q0 = () => S.view === 'detail' ? S.reqs[S.id] : null;
 
 /* ---------- events ---------- */
 let saveT;
+const DEL_NAME={'loto.points':'LOTO point',steps:'Step',pre:'Pre-step',impacts:'Impact',workers:'Crew member',subs:'Contact'};
 function saveDraft(){clearTimeout(saveT);const q=S.draft;if(!q||!S.dirty)return Promise.resolve(true);S.dirty=false;const n=$('#saveNote');if(n)n.textContent='Saved';if(!q.project&&!D().title)return Promise.resolve(true);return saveReq(q).then(ok=>{if(!ok){S.dirty=true;const m=$('#saveNote');if(m)m.textContent='Not saved'}return ok})}
 const later=()=>{S.dirty=true;const n=$('#saveNote');if(n)n.textContent='Saving…';clearTimeout(saveT);saveT=setTimeout(saveDraft,900)};
 S.hooks.saveDraft=saveDraft;S.hooks.later=later;
@@ -97,6 +99,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)retu
  if(a==='ropen'){const en=(S.remote||[]).find(x=>x.requestId===b.dataset.k);if(!en)return;S.remoteMsg='Opening…';render();S.remoteApi.open(en).then(q=>{S.remoteMsg='';location.hash='#r-'+q.id;render()}).catch(err=>{S.remoteMsg=err.message||'Could not open it.';render()});return}
  if(a==='cf-mine'||a==='cf-theirs'){if(!S.canEdit)return;resolveConflict(b.dataset.id,b.dataset.k,a==='cf-mine'?'mine':'theirs').then(async()=>{await S.hooks.reloadData();render();toast(a==='cf-mine'?'This phone\'s value will be sent on the next sync.':'Kept. Nothing will be overwritten.');if(S.session)S.session.syncNow()});return}
  const rr=()=>{R.normalize(D());later();render()};
+ // Remove is one tap: keep a copy of the record so the toast's Undo puts it all back (photos stay in IndexedDB).
+ const offerUndo=what=>{const id=S.draft.id,snap=clone(D()),pt=S.openPt;toastUndo(`${what} removed.`,()=>{if(!S.draft||S.draft.id!==id||S.view!=='edit'){toast('Too late to undo here.');return}S.draft.record=snap;S.openPt=pt;R.normalize(D());later();render();toast('Put back.')})};
  if(a==='go'){const to=Math.max(0,Math.min(9,i)),fwd=to===S.step+1;S.step=to;onArrive(S.step);
   if(fwd){const sk=[];while(S.step<9&&canSkip(S.step)){sk.push(STEPS[S.step]);S.step++;onArrive(S.step)}if(sk.length)setTimeout(()=>toast(`Tier 1: ${sk.join(', ')} filled from the library and skipped. Tap them above to check.`),50)}
   saveDraft();render();window.scrollTo(0,0);return}
@@ -122,11 +126,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)retu
  if(a==='subdir'){const r=D(),t=(cfg().trade||[]).find(x=>x.project===S.draft.project&&x.name===b.dataset.v);if(t&&r.subs.length<R.LIMITS.subs){r.subs.push({name:t.name,title:t.title,company:t.company,phone:t.phone});S.dirty=true}return rr()}
  if(a==='arr'){trackEdit(b.dataset.p,'x','y');const arr=g(D(),b.dataset.p),k=arr.indexOf(b.dataset.v);k<0?arr.push(b.dataset.v):arr.splice(k,1);return rr()}
  if(a==='add'){const arr=g(D(),b.dataset.p);arr.push(NEU[b.dataset.key]());if(b.dataset.key==='points')S.openPt=arr.length-1;return rr()}
- if(a==='del'){g(D(),b.dataset.p).splice(i,1);if(b.dataset.p==='loto.points'){S.openPt=-1;const F=D().x.flags,n={};Object.keys(F).forEach(k=>{const m=/^loto\.points\.(\d+)\.(.*)$/.exec(k);if(!m||+m[1]<i)n[k]=F[k];else if(+m[1]>i)n[`loto.points.${m[1]-1}.${m[2]}`]=F[k]});D().x.flags=n}return rr()}
+ if(a==='del'){offerUndo(DEL_NAME[b.dataset.p]||'Row');g(D(),b.dataset.p).splice(i,1);if(b.dataset.p==='loto.points'){S.openPt=-1;const F=D().x.flags,n={};Object.keys(F).forEach(k=>{const m=/^loto\.points\.(\d+)\.(.*)$/.exec(k);if(!m||+m[1]<i)n[k]=F[k];else if(+m[1]>i)n[`loto.points.${m[1]-1}.${m[2]}`]=F[k]});D().x.flags=n}return rr()}
  if(a==='up'){const arr=g(D(),b.dataset.p);[arr[i-1],arr[i]]=[arr[i],arr[i-1]];return rr()}
  if(a==='openPt'){S.openPt=i;render();return}
  if(a==='ashow'){const at=D().loto.points[+b.dataset.k].att[+b.dataset.j];at.shows[b.dataset.v]=!at.shows[b.dataset.v];return rr()}
- if(a==='arm'){D().loto.points[+b.dataset.k].att.splice(+b.dataset.j,1);return rr()}
+ if(a==='arm'){offerUndo('Attachment');D().loto.points[+b.dataset.k].att.splice(+b.dataset.j,1);return rr()}
  if(a==='markup'){openMarkup(+b.dataset.k,+b.dataset.j);return}
  if(a==='uselib'){chooseEntry(b.dataset.id);render();return}
  if(a==='refill'||a==='replace'){const e=libById(D().x.lib.id);const f=fillFrom(e,7,a==='replace');later();render();toast(f.length?'Filled: '+f.join(', '):'Nothing empty to fill.');return}
@@ -193,6 +197,11 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)retu
  if(a==='ssConnect'&&S.session){S.session.smartsheet.connect().catch(e=>toast(e.message));return}
  if((a==='signout'||a==='signoutForce')&&S.session){signOut({google:S.session.google,smartsheet:S.session.smartsheet,countOutbox,confirmed:a==='signoutForce'}).then(r=>{if(r.needsConfirm){S.signoutAsk=r.waiting;render();return}location.replace(location.pathname)});return}
  if(a==='signoutCancel'){S.signoutAsk=0;render();return}
+ if(a==='report'){buildReport().then(t=>{S.report=t;render();const el=$('#reportText');if(el)el.scrollIntoView({block:'center'})});return}
+ if(a==='reportClose'){S.report=null;render();return}
+ if(a==='reportShare'){navigator.share({title:'MOP Intake problem report',text:S.report||''}).catch(()=>{});return}
+ if(a==='reportCopy'){const el=$('#reportText');const done=()=>toast('Copied. Paste it in a text or email to JK.');const old=()=>{if(!el)return;el.focus();el.select();el.setSelectionRange(0,el.value.length);try{document.execCommand('copy')?done():toast('Select the text and copy it.')}catch{toast('Select the text and copy it.')}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(S.report||'').then(done,old);else old();return}
  if(a==='signoutBackup'){exportBackup().then(b=>{saveFile(b.name,b.blob);toast('Backup saved. You can sign out now.')});return}
  if(a==='stab'){S.setTab=i;S.projEdit=null;S.ledit=null;S.coRename=null;render();return}
  if(a.startsWith('co')&&companyAction(a,b,app))return;

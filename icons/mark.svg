@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GNE MOP Intake">
+ <rect width="512" height="512" rx="0" fill="#1F2A44"/>
+ <g fill="none" stroke="#C8A24A" stroke-width="22" stroke-linecap="round">
+  <path d="M206 132v-30a50 50 0 0 1 100 0v30"/>
+ </g>
+ <rect x="182" y="128" width="148" height="104" rx="14" fill="#C8A24A"/>
+ <circle cx="256" cy="172" r="15" fill="#1F2A44"/><rect x="249" y="178" width="14" height="30" rx="5" fill="#1F2A44"/>
+ <text x="256" y="368" font-family="Trebuchet MS, Arial, sans-serif" font-size="140" font-weight="700" fill="#FFFFFF" text-anchor="middle" letter-spacing="6">GNE</text>
+ <rect x="96" y="392" width="320" height="14" fill="#C8A24A"/>
+ <rect x="96" y="412" width="320" height="6" fill="#A63A2B"/>
+ <text x="256" y="466" font-family="Trebuchet MS, Arial, sans-serif" font-size="40" font-weight="700" fill="#C8A24A" text-anchor="middle" letter-spacing="4">MOP INTAKE</text>
+</svg>

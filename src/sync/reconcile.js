@@ -131,14 +131,14 @@ export async function reconcileRequest(q, d) {
   }
   const attIds = attachmentIds(q);
   for (const id of attIds) {
-    if (st.drive.att[id]) continue; const blob = d.blob(id); if (!blob) continue;
+    if (st.drive.att[id]) continue; const blob = await d.blob(id); if (!blob) continue;
     const attFolder = await folder('attachmentsFolder', mopFolder, 'Attachments');
     const f = await putOnce(attFolder, `${id}.${/pdf/.test(blob.type) ? 'pdf' : 'jpg'}`, async () => blob, blob.type || 'application/octet-stream', { mopKind: 'att', mopAtt: id });
     st.drive.att[id] = f.id; await save();
   }
   // Import Any MOP: the original file in Source/ and "MOP-### rev N_import-audit.json" next to the MOP (old revs → Superseded)
   if (q.importAudit) {
-    const srcId = q.meta.importSource && q.meta.importSource.id, blob = srcId ? d.blob(srcId) : null;
+    const srcId = q.meta.importSource && q.meta.importSource.id, blob = srcId ? await d.blob(srcId) : null;
     if (blob && !st.drive.source) { const sf = await folder('sourceFolder', mopFolder, 'Source'); const nm = (q.meta.importSource.name || 'source').replace(/[\\/:*?"<>|]+/g, '_'); const f = (await d.api.findChild(sf, nm)) || (await d.api.upload(sf, nm, blob, blob.type || 'application/octet-stream')); st.drive.source = f.id; await save(); }
     st.drive.audit = st.drive.audit || {};
     if (!st.drive.audit[rev]) { const nm = `MOP-${mop3(q.mopNo)} rev ${rev}_import-audit.json`; const f = (await d.api.findChild(mopFolder, nm, 'application/json')) || (await d.api.upload(mopFolder, nm, new Blob([JSON.stringify({ ...q.importAudit, mop: `MOP-${mop3(q.mopNo)}`, rev }, null, 2)], { type: 'application/json' }), 'application/json')); st.drive.audit[rev] = f.id; await save(); }

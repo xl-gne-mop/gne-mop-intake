@@ -8,6 +8,7 @@ export async function signOut({ google, smartsheet, countOutbox, confirmed = fal
   if (waiting > 0 && !confirmed) return { needsConfirm: true, waiting };
   await google.revoke();
   await smartsheet.clear();
+  try { if (globalThis.caches) await globalThis.caches.delete('mop-share'); } catch { /* no Cache Storage here */ }
   await deleteDb();
   return { signedOut: true, waiting };
 }

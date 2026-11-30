@@ -3,6 +3,7 @@
 import { S, R, cfg } from '../core/state.js';
 import { normReq } from '../core/record.js';
 import { openStore } from '../store/db.js';
+import { blobOf } from '../store/attachments.js';
 import { makeOp } from '../store/outbox.js';
 import { createGoogleApi } from './google-api.js';
 import { drain } from './engine.js';
@@ -39,7 +40,7 @@ export function createDrain({ getToken, fetch: fetchFn } = {}) {
     const r = await drain({
       outbox, state: stateStore, api, ss, ssReady: () => !!ss, config, cfg: cfg(), pilot: !!S.pilotOn, force,
       getReq: async id => { const db = await openStore(); return db.get('requests', id); },
-      saveLocal, blob: id => S.blobs[id] || null, now: () => R.siteNow(),
+      saveLocal, blob: async id => S.blobs[id] || blobOf(await (await openStore()).get('attachments', id)), now: () => R.siteNow(),
       canEdit: async id => { const m = await api.getMeta(id, 'capabilities(canEdit)'); return !!(m.capabilities && m.capabilities.canEdit); },
       build: { mop: buildMop, trackerVals, lotoVals, smartsheetVals, jllNeeded: R.jllNeeded }
     });

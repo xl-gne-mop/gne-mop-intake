@@ -1,6 +1,8 @@
 // Service worker registration and the "Update available – tap to reload" banner.
 import { showBanner } from '../ui/banner.js';
 
+export const UPDATE_CHECK_MS = 30 * 60 * 1000;
+
 export async function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
   const reg = await navigator.serviceWorker.register('./sw.js', { scope: './' });
@@ -12,6 +14,12 @@ export async function registerServiceWorker() {
     const w = reg.installing; if (!w) return;
     w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) offer(w); });
   });
+  // A Home Screen app can stay open for days and the browser only looks for a new version when the page loads.
+  // Look again when the app comes back to the screen or gets signal (at most every 30 minutes); the user still taps.
+  let lastCheck = Date.now();
+  const check = () => { if (!navigator.onLine || Date.now() - lastCheck < UPDATE_CHECK_MS) return; lastCheck = Date.now(); reg.update().catch(() => { /* no signal: next time */ }); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  window.addEventListener('online', check);
   let reloading = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!userAsked || reloading) return; reloading = true; location.reload(); });
   // Background Sync is a bonus where it exists (Android/Chromium); the sync engine never depends on it.

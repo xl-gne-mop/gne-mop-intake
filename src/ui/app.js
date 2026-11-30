@@ -1,5 +1,5 @@
 // App start and render (r4:332-335, 775-792 adapted): everything loads from the phone first.
-import { R, S, $, esc, render as _render } from '../core/state.js';
+import { R, S, $, esc, render as _render, PENDING_IMG } from '../core/state.js';
 import { normReq } from '../core/record.js';
 import { vBoard } from './board.js';
 import { vEdit } from './screens.js';
@@ -16,6 +16,7 @@ import { rebuildSigs } from '../approve/signatures.js';
 import { initMarkup } from '../attach/markup.js';
 import { loadLib } from '../library/local.js';
 import { openStore } from '../store/db.js';
+import { blobOf } from '../store/attachments.js';
 import { listRequests } from '../store/requests.js';
 import { getSetting } from '../store/settings.js';
 import { getIdentity } from '../auth/identity.js';
@@ -39,6 +40,7 @@ import { countOcrReloads } from '../import/anymop/pilot.js';
 const C = globalThis.MOP_CONFIG || {};
 
 function render() {
+  syncBlobs();
   const v = S.view === 'edit' && !S.reqs[S.draft?.id] ? 'new' : S.view;
   document.querySelectorAll('#nav a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('#who').textContent = (S.meName || S.uid || '') + (S.canEdit ? ' · editor' : '');
@@ -59,20 +61,60 @@ export async function applyConfig({ getToken = () => null, fetch = globalThis.fe
   if (r.library) { S.libraryFile = r.library.data; S.library = libraryEntries(r.library.data); }
   const missing = !r.lists || !r.template || !r.library;
   S.configMsg = missing ? 'Sign in to load the library and MOP template. You can still start requests and take photos.' : [...r.messages, ...(S.tplOld ? ['MOP template out of date – sync to update'] : [])].join(' · ');
-  const logo = document.getElementById('logo'); if (logo && S.tpl.logo) { logo.src = 'data:image/png;base64,' + S.tpl.logo; logo.hidden = false; }
+  // The header shows the GNE mark (icons/mark.svg) from the first paint, offline too. The XL logo in template.json
+  // still prints on the MOP; it is no longer used in the header.
   return r;
 }
 
+// Photos and PDFs: only the open request's files are in memory (object URLs for its thumbnails). Reading every
+// attachment at start made opening the app slower, and used more memory, with every photo the pilot added.
+const blobsLoaded = new Set(); let blobsFor = null, blobsLoading = null;
+export async function ensureBlobs(requestId) {
+  if (!requestId || blobsLoaded.has(requestId)) return false;
+  const db = await openStore(); let n = 0;
+  for (const a of await db.getAllFromIndex('attachments', 'requestId', requestId)) { n++;
+    const b = blobOf(a); if (!b) continue;
+    S.blobs[a.id] = b; S.blobReq[a.id] = requestId; if (!S.blobUrls[a.id]) S.blobUrls[a.id] = URL.createObjectURL(b);
+  }
+  blobsLoaded.add(requestId); return n > 0;
+}
+/** Let go of every request's files except `keep` (revokes their object URLs). */
+export function releaseBlobs(keep) {
+  for (const id of Object.keys(S.blobs)) if (S.blobReq[id] !== keep) { if (S.blobUrls[id]) URL.revokeObjectURL(S.blobUrls[id]); delete S.blobUrls[id]; delete S.blobs[id]; delete S.blobReq[id]; }
+  for (const r of [...blobsLoaded]) if (r !== keep) blobsLoaded.delete(r);
+}
+/** Put the loaded object URLs into the placeholders on screen (fileUrl's tagged GIF), without a redraw. */
+function showLoadedBlobs() {
+  for (const el of document.querySelectorAll(`#app [src^="${PENDING_IMG}#"], #app [href^="${PENDING_IMG}#"]`)) {
+    const attr = el.hasAttribute('src') && el.getAttribute('src').startsWith(PENDING_IMG) ? 'src' : 'href', id = el.getAttribute(attr).split('#')[1];
+    if (S.blobUrls[id]) el.setAttribute(attr, S.blobUrls[id]);
+  }
+}
+/** The request whose files the current screen shows, or null. */
+const shownRequest = () => S.view === 'edit' ? S.draft && S.draft.id : S.view === 'detail' ? S.id : S.view === 'import' ? S.imp && S.imp.draftId : null;
+function syncBlobs() {
+  const need = shownRequest() || null;
+  if (need !== blobsFor) { releaseBlobs(need); blobsFor = need; }
+  if (need && !blobsLoaded.has(need) && blobsLoading !== need) {
+    blobsLoading = need;
+    ensureBlobs(need).then(got => { blobsLoading = null; if (got && blobsFor === need) showLoadedBlobs(); }).catch(() => { blobsLoading = null; });
+  }
+}
+
 export async function loadRequests() {
-  const db = await openStore();
-  for (const a of await db.getAll('attachments')) { S.blobs[a.id] = a.blob; if (!S.blobUrls[a.id]) S.blobUrls[a.id] = URL.createObjectURL(a.blob); }
+  // A reload (backup restored, another tab): forget the files in memory; the open request's come back on render.
+  releaseBlobs(null); blobsFor = null;
   S.reqs = {}; for (const q of await listRequests()) S.reqs[q.id] = normReq(q);
   rebuildSigs();
 }
 
+/** Save typing that is still waiting for the 0.9 s save timer (the app is going to the background or closing). */
+export function flushDraft() { try { if (S.dirty && S.hooks.saveDraft) S.hooks.saveDraft(); } catch { /* the next save tries again */ } }
+
 export async function startApp() {
   countOcrReloads(); // Import Any MOP pilot (U6): a reload while the scan reader was running
   S.hooks.render = render;
+  S.hooks.loadBlob = async id => { const a = await (await openStore()).get('attachments', id); return blobOf(a); };
   S.hooks.reloadData = async () => { await loadRequests(); await loadLib(); };
   // Rebuild 4 re-rendered on every shared-store change (soft()); here every local save does the same.
   // Field saves on the detail screen set S.quiet: they save without a redraw, so a tap that lands at that moment
@@ -102,6 +144,7 @@ export async function startApp() {
   session = createSession({ hooks: {
     drain: async a => { const r = await drainNow(a); await refreshWaiting(); await refreshSyncPanel(); return r; },
     changed: () => { renderSyncBar(); if (S.view !== 'edit') render(); },
+    busy: () => renderSyncBar(),
     loadConfig: getToken => applyConfig({ getToken }),
     persistWarning: show => show ? showBanner('persist', 'This phone may clear saved requests when space is low. Export a backup in Settings.', null, 'warn') : hideBanner('persist')
   } });
@@ -114,7 +157,8 @@ export async function startApp() {
   // Sync triggers: back online, back to the app. Background Sync is only a bonus where the browser has it.
   window.addEventListener('online', () => session.syncNow());
   onBackgroundSync(() => session.syncNow());
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') session.syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') session.syncNow(); else flushDraft(); });
+  window.addEventListener('pagehide', flushDraft);
   // iOS restores a Home Screen app from its back-forward cache without a new load: sync then too.
   window.addEventListener('pageshow', e => { if (e.persisted) session.syncNow(); });
 }

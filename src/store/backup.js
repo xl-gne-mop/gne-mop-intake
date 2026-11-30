@@ -1,6 +1,7 @@
 // "Export backup" / "Import backup": a .zip of every local request, attachment and waiting outbox item.
 // Never includes syncState (sign-in tokens) or the cached library / template / lists (those reload from Drive).
 import { openStore } from './db.js';
+import { blobOf, blobRefused, storable } from './attachments.js';
 
 export const BACKUP_SCHEMA = 'gne-mop-backup';
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf', 'image/webp': 'webp', 'image/heic': 'heic' };
@@ -14,8 +15,8 @@ async function jszip() {
 export async function exportBackup() {
   const JSZip = await jszip(), db = await openStore(), zip = new JSZip();
   const [requests, outbox, settings, atts] = await Promise.all(['requests', 'outbox', 'settings', 'attachments'].map(s => db.getAll(s)));
-  const attachments = atts.map(({ blob, ...meta }) => ({ ...meta, file: `attachments/${meta.id}.${EXT[meta.type] || 'bin'}` }));
-  atts.forEach((a, i) => zip.file(attachments[i].file, a.blob));
+  const attachments = atts.map(({ blob, bytes, ...meta }) => ({ ...meta, file: `attachments/${meta.id}.${EXT[meta.type] || 'bin'}` }));
+  atts.forEach((a, i) => { const b = blobOf(a); if (b) zip.file(attachments[i].file, b); });
   const exportedAt = new Date().toISOString();
   zip.file('backup.json', JSON.stringify({ schema: BACKUP_SCHEMA, version: 1, exportedAt, requests, outbox, settings, attachments }, null, 1));
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
@@ -49,8 +50,24 @@ export async function importBackup(file) {
     const f = zip.file(a.file);
     if (f) blobs.set(a.id, new Blob([await f.async('uint8array')], { type: a.type || 'application/octet-stream' }));
   }
+  // One transaction (all or nothing). A browser that refuses Blobs in IndexedDB aborts it; then the same merge runs
+  // again keeping the files as bytes (the bytes are read before the transaction: it must not wait on anything else).
   const db = await openStore();
+  try { return await writeBackup(db, data, blobs, null); }
+  catch (e) {
+    if (!blobRefused(e)) throw e;
+    const bytes = new Map(); for (const [id, b] of blobs) bytes.set(id, await storable({}, b, true));
+    return writeBackup(db, data, blobs, bytes);
+  }
+}
+
+async function writeBackup(db, data, blobs, bytes) {
   const tx = db.transaction(['requests', 'attachments', 'outbox', 'settings'], 'readwrite');
+  try { return await fillBackup(tx, data, blobs, bytes); }
+  catch (e) { try { tx.abort(); } catch { /* already aborted */ } await tx.done.catch(() => {}); throw e; }
+}
+
+async function fillBackup(tx, data, blobs, bytes) {
   const n = { requestsAdded: 0, requestsUpdated: 0, requestsKept: 0, attachmentsAdded: 0, outboxAdded: 0 };
   for (const q of data.requests) {
     const cur = await tx.objectStore('requests').get(q.id);
@@ -61,7 +78,7 @@ export async function importBackup(file) {
   for (const a of data.attachments) {
     if (await tx.objectStore('attachments').get(a.id)) continue;
     const blob = blobs.get(a.id); if (!blob) continue;
-    const { file, ...rec } = a; await tx.objectStore('attachments').put({ ...rec, blob }); n.attachmentsAdded++;
+    const { file, ...rec } = a; await tx.objectStore('attachments').put(bytes ? { ...rec, ...bytes.get(a.id) } : { ...rec, blob }); n.attachmentsAdded++;
   }
   for (const op of data.outbox) {
     if (await tx.objectStore('outbox').index('key').get(op.key)) continue;

@@ -22,7 +22,7 @@ export const ICON_MIC = '<svg width="18" height="18" viewBox="0 0 24 24" fill="n
 
 /* ---------- state ---------- */
 export const S = {
-  library: [], lib: [], tpl: {}, cfg: null, configMsg: '', reqs: {}, sigs: {}, names: {}, uid: null, meName: '', canEdit: false, blobUrls: {}, blobs: {},
+  library: [], lib: [], tpl: {}, cfg: null, configMsg: '', reqs: {}, sigs: {}, names: {}, uid: null, meName: '', canEdit: false, blobUrls: {}, blobs: {}, blobReq: {},
   view: 'board', id: null, draft: null, step: 0, ready: false, note: '', filter: { p: '', s: 'open', q: '' }, logTab: 0, logP: '',
   dictEl: null, dictState: 'idle', dict: null, busy: false, dirty: false, setTab: 0, projEdit: null, openPt: -1,
   hooks: { later: () => {}, saveReq: async () => true }
@@ -38,16 +38,29 @@ export const safeUrl = u => /^https:\/\//i.test(u || '') ? u : '';
 export const pad3 = n => String(n).padStart(3, '0');
 export const mopLabel = q => q.mopNo ? `MOP-${pad3(q.mopNo)} rev ${q.rev}` : 'No MOP # yet';
 let toastT;
-export function toast(m) { if (typeof document === 'undefined') return; let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.textContent = m; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3400); }
+export function toast(m) { if (typeof document === 'undefined') return; let t = $('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); } t.className = 'toast'; t.textContent = m; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3400); }
+/** A toast with an Undo button (8 s), for one-tap removals: a slip with gloves on must not lose a LOTO point or a photo. */
+export function toastUndo(m, onUndo) {
+  if (typeof document === 'undefined') return; toast(m); const t = $('.toast'); t.classList.add('act');
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Undo';
+  b.onclick = () => { clearTimeout(toastT); t.remove(); onUndo(); };
+  t.append(' ', b); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 8000);
+}
 export const now = () => R.siteNow();
 export const fS = d => R.fShort(d), fL = d => R.fLong(d);
 export const isoDay = d => R.ymd(d);
 export const pdDay = s => { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const fromIso = s => s ? R.siteNow(R.SITE_TZ, new Date(s)) : null;
-export const fileUrl = id => S.blobUrls[id] || '';
+// A photo of the open request that is still loading shows a 1×1 transparent GIF tagged with its id (#id); app.js
+// swaps in the real object URL in place when it has loaded – no redraw, so a tap or typing at that moment is kept.
+export const PENDING_IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+export const fileUrl = id => S.blobUrls[id] || (id ? PENDING_IMG + '#' + id : '');
+/** Free up space removed this file from the phone (it is in Drive). */
+export const freedFile = (q, id) => !!(q && q.meta && q.meta.freed && (q.meta.freed.ids || []).includes(id));
 // The reference fetched its own blob: URLs; the CSP (connect-src) doesn't allow blob:, so file bytes come
 // from the Blob kept in memory (same bytes, no network). Falls back to fetch for anything else.
-export const fetchFile = id => S.blobs[id] ? Promise.resolve(new Response(S.blobs[id])) : fetch(fileUrl(id));
+// Photos are loaded per request (src/ui/app.js ensureBlobs); a Blob that is not in memory is read from IndexedDB.
+export const fetchFile = async id => { if (S.blobs[id]) return new Response(S.blobs[id]); const b = S.hooks.loadBlob ? await S.hooks.loadBlob(id) : null; return b ? new Response(b) : fetch(fileUrl(id)); };
 export const D = () => S.draft.record;
 export const later = () => S.hooks.later();
 export const render = () => S.hooks.render && S.hooks.render();

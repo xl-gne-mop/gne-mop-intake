@@ -1,7 +1,7 @@
 // Intake wizard screens 0-9.
 // Ported from reference/rebuild-5/index.html (r5:516-614, the Rebuild 4 wizard plus Rebuild 5 field checks,
 // "Don't know" buttons, guided dictation, safety fixes, Tier 1 skip). Inline styles -> classes (scripts/port_helpers.py).
-import { R, S, STEPS, STATUSES, SIDE, UTIL, GROUPS, SYSTEM_CODES, LOTO_CATS, CAT_MAP, CONTACT_ROLES, APPROVER_ROLES, ICON_MIC, $, esc, clone, uidGen, cfg, proj, safeUrl, pad3, mopLabel, toast, now, fS, fL, isoDay, pdDay, fromIso, fileUrl, D, later, render, saveDraft } from '../core/state.js';
+import { R, S, STEPS, STATUSES, SIDE, UTIL, GROUPS, SYSTEM_CODES, LOTO_CATS, CAT_MAP, CONTACT_ROLES, APPROVER_ROLES, ICON_MIC, $, esc, clone, uidGen, cfg, proj, safeUrl, pad3, mopLabel, toast, now, fS, fL, isoDay, pdDay, fromIso, fileUrl, freedFile, D, later, render, saveDraft } from '../core/state.js';
 import { gapsFor, notesFor } from '../core/record.js';
 import { allEntries, autoPick, libById, libPanel, similarPast, stepsTotal, fmtMin, libImpactsMissing } from '../lib/library.js';
 import { importPanel } from '../import/read.js';
@@ -44,7 +44,9 @@ function sysBlock(gp){const base=gp.k==='util'?'x.util':`sys.${gp.k}`,v=g(D(),ba
  <div class="chips">${gp.items.map(([n])=>`<button type="button" class="chip ${v.items.includes(n)?'on':''}" aria-pressed="${v.items.includes(n)}" data-a="arr" data-p="${base}.items" data-v="${esc(n)}">${esc(n)}</button>`).join('')}</div>
  ${open?`<div class="g2">${inp('Other','' +base+'.other')}${inp('Notes',base+'.notes',{area:1,rows:2})}</div>`:''}</div>`}
 function attState(a){return a.mid?'<span class="pill ok">Marked up</span>':a.premarked?'<span class="pill ok">Marked before upload</span>':'<span class="pill red">Needs mark-up</span>'}
-function attThumb(a,big){const src=a.mid||(a.kind==='image'?a.id:'');return src?`<img class="u-c6dba2" src="${esc(fileUrl(src))}" alt="${esc(a.name)}"${big?'':''}>`:(big?'<div class="ph">PDF</div>':'<span class="pill">PDF</span>')}
+// Free up space: the photos of this Closed request were removed from the phone (they are in Drive).
+const freedShown=id=>S.view==='detail'&&freedFile(S.reqs[S.id],id);
+function attThumb(a,big){const src=a.mid||(a.kind==='image'?a.id:'');if(src&&freedShown(src))return big?'<div class="ph">In Drive</div>':'<span class="pill">In Drive</span>';return src?`<img class="u-c6dba2" src="${esc(fileUrl(src))}" alt="${esc(a.name)}"${big?'':''}>`:(big?'<div class="ph">PDF</div>':'<span class="pill">PDF</span>')}
 function ptSummary(pt,k){const att=pt.att||[],need=att.filter(a=>!a.mid&&!a.premarked).length;
  return `<div class="pt"><div class="hd u-116966"><span class="id">Point ${k+1}</span><span class="u-7e3a94">${esc(pt.equip||'—')} · ${esc(pt.point||'')}</span>${pt.removal?' <span class="pill">Removal</span>':''}${pt.confirmed!=='Yes'?`<span class="pill ${fl(D(),'loto.points.'+k+'.confirmed')?'amb':'red'}">${fl(D(),'loto.points.'+k+'.confirmed')?'Loads: PM to check':'Loads not confirmed'}</span>`:''}<span class="pill ${!att.length||need?'red':'ok'}">${att.length?`${att.length} file${att.length>1?'s':''}${need?`, ${need} to mark up`:''}`:'No attachments'}</span><span class="sp"></span><button class="btn sm" data-a="openPt" data-i="${k}">Edit</button></div></div>`}
 function ptCard(pt,k,req){const att=pt.att||[],b=`loto.points.${k}`;

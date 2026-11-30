@@ -3,7 +3,7 @@
 // "Show me where", safety-critical cards confirmed one at a time, "Use all green" for the others) → the draft.
 // Everything here is local: the file is read on the phone, saved with the draft, and synced later.
 // Extracted text is always escaped (esc) – never put into the page as HTML.
-import { R, S, $, esc, clone, toast, render, cfg, uidGen, fS, D } from '../core/state.js';
+import { R, S, $, esc, clone, toast, render, cfg, uidGen, fS, D, fetchFile } from '../core/state.js';
 import { normReq, newRecord, ensureX } from '../core/record.js';
 import { saveReq, uploadBlob } from '../core/save.js';
 import { chooseEntry, libById } from '../lib/library.js';
@@ -204,7 +204,7 @@ async function finish() {
 }
 
 /** Resume the check from a draft ("Continue checking what we found"). */
-export function resumeImport(q) { const ir = q.meta.importReview; if (!ir) return; S.imp = { phase: 'check', startedAt: new Date().toISOString(), result: ir.result, decisions: clone(ir.decisions || {}), files: [], draftId: q.id, wt: (q.record.x.lib && q.record.x.lib.id) || '', conflicts: [] }; const src = q.meta.importSource && S.blobs[q.meta.importSource.id]; if (src) src.arrayBuffer().then(b => { S.imp.files = [{ name: q.meta.importSource.name, bytes: new Uint8Array(b) }]; }); S.view = 'import'; render(); }
+export function resumeImport(q) { const ir = q.meta.importReview; if (!ir) return; S.imp = { phase: 'check', startedAt: new Date().toISOString(), result: ir.result, decisions: clone(ir.decisions || {}), files: [], draftId: q.id, wt: (q.record.x.lib && q.record.x.lib.id) || '', conflicts: [] }; const src = q.meta.importSource && q.meta.importSource.id; if (src) fetchFile(src).then(r => r.arrayBuffer()).then(b => { S.imp.files = [{ name: q.meta.importSource.name, bytes: new Uint8Array(b) }]; }); S.view = 'import'; render(); }
 
 // ---------- actions ----------
 export function importAction(a, b, root) {

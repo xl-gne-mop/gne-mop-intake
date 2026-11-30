@@ -66,6 +66,7 @@ export function createSession({ config = C(), store = idbTokenStore, fetch: fetc
    */
   async function syncNow({ force = false } = {}) {
     if (SYNC.busy) return SYNC; SYNC.busy = true;
+    if (hooks.busy) hooks.busy(); // the bar shows "Checking…" straight away, so a slow signal does not look like a dead button
     try {
       const token = await google.getToken();
       if (!token) { SYNC.state = 'signin'; SYNC.message = ''; return SYNC; }

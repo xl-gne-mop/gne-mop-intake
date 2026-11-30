@@ -27,6 +27,6 @@ export async function saveReq(q, what, { kind = 'request.save', payload = null }
 export async function uploadBlob(blob, { type, requestId = '', name = '' } = {}) {
   const b = type && blob.type !== type ? new Blob([blob], { type }) : blob;
   let a; try { a = await putBlob(b, { requestId, name }); } catch (e) { throw new Error(storageMessage(e)); }
-  const url = URL.createObjectURL(b); S.blobUrls[a.id] = url; S.blobs[a.id] = b;
+  const url = URL.createObjectURL(b); S.blobUrls[a.id] = url; S.blobs[a.id] = b; S.blobReq[a.id] = requestId;
   return { id: a.id, url, sizeBytes: b.size, contentType: b.type };
 }
