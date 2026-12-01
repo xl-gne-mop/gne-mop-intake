@@ -61,8 +61,7 @@ export async function applyConfig({ getToken = () => null, fetch = globalThis.fe
   if (r.library) { S.libraryFile = r.library.data; S.library = libraryEntries(r.library.data); }
   const missing = !r.lists || !r.template || !r.library;
   S.configMsg = missing ? 'Sign in to load the library and MOP template. You can still start requests and take photos.' : [...r.messages, ...(S.tplOld ? ['MOP template out of date – sync to update'] : [])].join(' · ');
-  // The header shows the GNE mark (icons/mark.svg) from the first paint, offline too. The XL logo in template.json
-  // still prints on the MOP; it is no longer used in the header.
+  // The header shows the official XL logo file (icons/XL_LOGO_HORIZONTAL_3C_REV.svg); the template's logo stays in the MOP Word file only.
   return r;
 }
 

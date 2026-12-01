@@ -7,8 +7,8 @@
   "scope": "/gne-mop-intake/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#1F2A44",
-  "theme_color": "#1F2A44",
+  "background_color": "#022F41",
+  "theme_color": "#022F41",
   "icons": [
     {
       "src": "icons/icon-192.png",
