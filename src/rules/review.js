@@ -112,6 +112,8 @@ export function reviewGaps(q) {
   add(isElectrical(r) && !v.energized, 3, 'Answer: will any task be done on exposed live parts?', 'x.rv.energized');
   if (lo) r.loto.points.forEach((p, i) => {
     const n = i + 1, b = `loto.points.${i}`;
+    // 12/02/26: an imported point can arrive with no energy type; without this it was silently treated as piping.
+    add(p.type !== 'Electrical' && p.type !== 'Piping / valve', 3, `Isolation point ${n}: pick Electrical or Piping / valve`, null);
     if (p.type === 'Electrical') {
       add(!p.room.trim(), 3, `Isolation point ${n}: room of the panel`, b + '.room');
       add(!p.voltage.trim(), 3, `Isolation point ${n}: voltage (e.g. 120/208V, 277/480V)`, b + '.voltage');

@@ -294,3 +294,19 @@ body:has(#mk:not([hidden])) .toast{bottom:calc(150px + var(--sab))}
 .syncp details.legend summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--navyi)}
 
 .rcard{border:1px solid var(--line);border-radius:0;max-width:800px;padding:0 16px 16px;margin-bottom:12px}.rcard h2{font-size:18px;margin:14px 0 6px}.rcard textarea{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre;overflow:auto}
+
+/* Second-pass review 12/02/26 */
+/* Text boxes grow with their text (src/ui/autosize.js); manual resize is not needed on a phone. */
+textarea{resize:none;overflow-y:hidden;min-height:48px}
+textarea.one{resize:none;line-height:1.45;padding-block:11px}
+/* JLL Assist / LOTO panel folds open and shut, with a 48 px header row. */
+details.jllp{border-top:1px solid var(--line);margin-top:14px}
+details.jllp>summary{min-height:48px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;cursor:pointer;color:var(--ink);font-size:17px;padding:8px 0}
+details.jllp>summary .small{font-weight:400}
+/* "Don't know" in a Yes / No row lines up with the other buttons (the chip form keeps its gap above). */
+.seg button.dk.u-fe7b49{margin-top:0}
+/* Import Any MOP Fix editor (12/02/26): rows edited one by one, the reason shown under the box */
+.imp-fix .imp-row{margin:8px 0}.imp-fix .imp-row .f{margin-bottom:8px}
+.imp-fix .imp-err{margin:4px 0;color:var(--danger);font-weight:700;font-size:14px}.imp-fix .imp-err:empty{display:none}
+.imp-fix .seg{margin:6px 0}
+.imp-fix>.bar{margin-top:10px}

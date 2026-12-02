@@ -13,6 +13,8 @@ import { importFiles } from '../import/anymop/client.js';
 import { FIELDS, FIELD_BY_ID, SAFETY_CRITICAL_IDS } from '../import/anymop/fields.js';
 import { colorOf, GREEN } from '../import/anymop/mapper.js';
 import { applyResult, auditFor, gatePending, conflictsFor, recordValue } from '../import/anymop/apply.js';
+import { validateValue, choicesFor, snapChoice, snapEnergy, parseDuration, sanitizeImported, ENERGY, KINDS } from '../import/anymop/validate.js';
+import { EXTRA_DISCIPLINES } from '../rules/review.js';
 import { ocrInstalled, installOcr, onWifi, PACK_LABEL } from '../import/anymop/ocr.js';
 import { deviceName, readReloads } from '../import/anymop/pilot.js';
 
@@ -77,17 +79,18 @@ function preview(id, v) {
   if (f.type === 'people') return list(v, p => [p.name, p.title, p.company].filter(Boolean).join(', '));
   if (f.type === 'system') return esc(Object.entries(v).filter(([, g]) => g && (g.level || g.items.length)).map(([k, g]) => `${k}: ${[g.level, ...g.items].filter(Boolean).join(', ')}`).join(' · ') || '—');
   if (Array.isArray(v)) return list(v, x => String(x));
-  if (id === 'priority') return esc({ H: 'High', M: 'Medium', L: 'Low' }[v] || v);
+  const ch = choicesFor(id, LISTS());
+  if (ch) { const m = snapChoice(v, ch), lab = m && (ch.find(([val]) => val === m) || [])[1]; return lab ? esc(lab) : `${esc(String(v))} <span class="muted">(not one of the choices)</span>`; }
   return esc(String(v));
 }
 function card(id, { locked = false } = {}) {
   const s = I(), r = s.result, f = r.fields[id], meta = FIELD_BY_ID[id] || { label: id }, col = colorOf(f), d = (s.decisions || {})[id], conflict = (s.conflicts || []).find(c => c.id === id);
   const badge = col === 'green' ? '<span class="pill ok">✓ Looks right</span>' : col === 'amber' ? '<span class="pill amb">⚠ Check this</span>' : col === 'hint' ? '<span class="pill">? A guess</span>' : '<span class="pill">Not in file</span>';
   const dLabel = d ? { use: 'Used', fix: 'Fixed', skip: 'Skipped', dk: 'Don’t know', keep: 'Kept mine' }[d.action] : '';
-  const fixing = s.fix === id;
+  const fixing = s.fix === id, vc = f.status !== 'not_found' && !d ? checkImport(id, f.value, f.normalized) : null, invalid = !!(vc && !vc.ok);
   const btns = locked ? '<p class="small">Confirm the safety item above first.</p>'
     : f.status === 'not_found' ? `<div class="bar"><button class="btn sm" data-a="impDec" data-id="${id}" data-v="dk">Don’t know (XL PM checks)</button><button class="btn sm" data-a="impFix" data-id="${id}">Type it</button></div>`
-      : `<div class="bar">${conflict ? `<button class="btn sm pri" data-a="impDec" data-id="${id}" data-v="use">Use file</button><button class="btn sm" data-a="impDec" data-id="${id}" data-v="keep">Keep mine</button>` : `<button class="btn sm pri" data-a="impDec" data-id="${id}" data-v="use">Use</button>`}<button class="btn sm" data-a="impFix" data-id="${id}">Fix</button><button class="btn sm" data-a="impDec" data-id="${id}" data-v="skip">Skip</button>${f.sources && f.sources.length ? `<button class="btn sm" data-a="impWhere" data-id="${id}">Show me where</button>` : ''}</div>`;
+      : `${invalid ? `<p class="small imp-note">${esc(vc.msg)} Tap Fix.</p>` : ''}<div class="bar">${conflict ? `${invalid ? '' : `<button class="btn sm pri" data-a="impDec" data-id="${id}" data-v="use">Use file</button>`}<button class="btn sm" data-a="impDec" data-id="${id}" data-v="keep">Keep mine</button>` : invalid ? '' : `<button class="btn sm pri" data-a="impDec" data-id="${id}" data-v="use">Use</button>`}<button class="btn sm ${invalid ? 'pri' : ''}" data-a="impFix" data-id="${id}">Fix</button><button class="btn sm" data-a="impDec" data-id="${id}" data-v="skip">Skip</button>${f.sources && f.sources.length ? `<button class="btn sm" data-a="impWhere" data-id="${id}">Show me where</button>` : ''}</div>`;
   return `<div class="imp-card ${f.safetyCritical ? 'crit' : ''} c-${col} ${d ? 'done' : ''} ${locked ? 'locked' : ''}" id="impc-${esc(id.replace(/\./g, '-'))}">
     <div class="imp-h"><b>${esc(meta.label)}</b>${f.safetyCritical ? '<span class="pill red">Safety – confirm</span>' : ''}${badge}${d ? `<span class="pill done">${dLabel}</span>` : ''}</div>
     ${conflict ? `<p class="small"><b>File says:</b> ${preview(id, f.value)}<br><b>You have:</b> ${preview(id, conflict.mine)}</p>` : `<div class="imp-v">${d && d.action === 'fix' ? preview(id, d.value) : preview(id, f.value)}</div>`}
@@ -95,29 +98,107 @@ function card(id, { locked = false } = {}) {
     ${fixing ? fixEditor(id, d && d.action === 'fix' ? d.value : f.value) : btns}
   </div>`;
 }
-function fixEditor(id, v) {
-  const f = FIELD_BY_ID[id] || { type: 'text' }, t = f.type, help = { points: 'One point per line: equipment | point (circuit or valve) | Electrical or Piping / valve | what loses service', steps: 'One step per line: what happens | how long', impacts: 'One per line: Planned or Potential: impact | mitigation', people: 'One per line: name | title | company', list: 'One per line' }[t];
-  let text = '';
-  if (t === 'points') text = (v || []).map(p => [p.equip, p.point, p.type, p.affected].join(' | ')).join('\n');
-  else if (t === 'steps') text = (v || []).map(s => `${s.desc} | ${s.dur || ''}`).join('\n');
-  else if (t === 'impacts') text = (v || []).map(x => `${x.kind || 'Planned'}: ${x.impact} | ${x.mitigation || ''}`).join('\n');
-  else if (t === 'people') text = (v || []).map(p => [p.name, p.title, p.company].join(' | ')).join('\n');
-  else if (Array.isArray(v)) text = v.join('\n'); else text = v || '';
-  const input = id === 'start' ? `<input type="datetime-local" data-impfix value="${esc(String(text).slice(0, 16))}">`
-    : t === 'yesno' ? `<div class="seg" role="group" aria-label="${esc(f.label)}"><button type="button" data-a="impFixYN" data-id="${id}" data-v="Yes">Yes</button><button type="button" data-a="impFixYN" data-id="${id}" data-v="No">No</button></div>`
-      : t === 'system' ? '<p class="small">Change the systems on the Systems screen after you open the draft.</p>'
-        : /^(longtext|list|steps|impacts|points|people)$/.test(t) ? `<textarea data-impfix rows="${Math.min(10, Math.max(3, String(text).split('\n').length + 1))}">${esc(text)}</textarea>` : `<input data-impfix value="${esc(text)}">`;
-  return `<div class="imp-fix">${help ? `<small>${esc(help)}</small>` : ''}${input}<div class="bar">${t === 'yesno' || t === 'system' ? '' : `<button class="btn sm pri" data-a="impFixSave" data-id="${id}">Save</button>`}<button class="btn sm" data-a="impFixCancel">Cancel</button></div></div>`;
+/* ---- Fix editor (12/02/26): the same controls as the form, so nothing unchecked gets in ----
+   Pick-list fields are a drop-down (or one-tap buttons for 2–3 choices), names, companies and buildings offer the
+   project directory as you type, duration is a number + unit, phone is a phone box, and points, steps, impacts and
+   people are edited row by row with a Remove and an Add button instead of "a | b | c" lines. Every value is checked
+   (src/import/anymop/validate.js) before it is saved; a problem shows in plain words under the box. */
+const DISC_ALL = () => [...R.DISCIPLINES, ...EXTRA_DISCIPLINES.filter(x => !R.DISCIPLINES.includes(x))];
+const LISTS = () => ({ origins: R.ORIGINS, disciplines: DISC_ALL() });
+const typeOf = id => (FIELD_BY_ID[id] || { type: 'text' }).type;
+export const checkImport = (id, v, n) => validateValue(id, typeOf(id), v, LISTS(), n);
+const uniq = a => [...new Set(a.map(x => String(x || '').trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y));
+/** People known on this phone: the directory in lists.json, project contacts, trade contacts and past requests. */
+function knownPeople() {
+  const c = cfg(), out = [...(c.people || []), ...(c.trade || []), ...(c.projects || []).flatMap(p => [...(p.contacts || []), ...(p.approvers || [])])];
+  for (const q of Object.values(S.reqs || {})) { const r = (q.sub || q).record || {}; if (r.req) out.push(r.req); (r.workers || []).forEach(w => out.push(w)); (r.subs || []).forEach(w => out.push(w)); }
+  return out.filter(p => p && p.name);
 }
+function personByName(name) { const n = String(name || '').trim().toLowerCase(); return n ? knownPeople().find(p => p.name.trim().toLowerCase() === n) : null; }
+function datalists() {
+  const ppl = knownPeople(), c = cfg(), o = a => a.map(x => `<option value="${esc(x)}"></option>`).join('');
+  return `<datalist id="impdl-names">${o(uniq(ppl.map(p => p.name)))}</datalist><datalist id="impdl-titles">${o(uniq(ppl.map(p => p.title)))}</datalist>`
+    + `<datalist id="impdl-companies">${o(uniq([...ppl.map(p => p.company), ...(c.companyNames || [])]))}</datalist><datalist id="impdl-short">${o(uniq(c.companyNames || []))}</datalist>`
+    + `<datalist id="impdl-bldg">${o(uniq((c.projects || []).map(p => p.bldg)))}</datalist>`;
+}
+const LIST_FOR = { 'req.name': 'impdl-names', 'x.isoBy': 'impdl-names', 'x.isoBy2': 'impdl-names', 'loto.safeOff': 'impdl-names', 'req.company': 'impdl-companies', subShort: 'impdl-short', bldg: 'impdl-bldg' };
+const opt = (val, lab, cur) => `<option value="${esc(val)}" ${String(cur) === String(val) ? 'selected' : ''}>${esc(lab)}</option>`;
+const ROWS = {
+  points: { label: 'Point', add: 'Add point', cols: [['equip', 'Panel or equipment', 'text'], ['point', 'Circuit(s) or valve(s)', 'text'], ['type', 'Energy', 'energy'], ['affected', 'What loses service', 'area']] },
+  steps: { label: 'Step', add: 'Add step', cols: [['desc', 'What happens (who does what)', 'area'], ['dur', 'How long', 'text']] },
+  impacts: { label: 'Impact', add: 'Add impact', cols: [['kind', 'Planned or potential', 'kind'], ['impact', 'What’s impacted', 'area'], ['mitigation', 'Mitigation / path forward', 'area']] },
+  people: { label: 'Person', add: 'Add person', cols: [['name', 'Name', 'name'], ['title', 'Title', 'title'], ['company', 'Company', 'company']] }
+};
+function rowCols(id) { const R0 = ROWS[typeOf(id)]; return id === 'subs' ? [...R0.cols, ['phone', 'Phone', 'tel']] : R0.cols; }
+function cell([k, l, kind], v) {
+  const val = v == null ? '' : String(v);
+  const ctl = kind === 'area' ? `<textarea data-c="${k}" rows="2">${esc(val)}</textarea>`
+    : kind === 'energy' ? `<select data-c="${k}">${opt('', 'Choose…', ENERGY.includes(val) ? val : snapEnergy(val))}${ENERGY.map(x => opt(x, x, ENERGY.includes(val) ? val : snapEnergy(val))).join('')}</select>`
+      : kind === 'kind' ? `<select data-c="${k}">${KINDS.map(x => opt(x, x, KINDS.includes(val) ? val : 'Planned')).join('')}</select>`
+        : kind === 'tel' ? `<input data-c="${k}" type="tel" inputmode="tel" autocomplete="off" value="${esc(val)}">`
+          : `<input data-c="${k}" ${{ name: 'list="impdl-names"', title: 'list="impdl-titles"', company: 'list="impdl-companies"' }[kind] || ''} autocomplete="off" value="${esc(val)}">`;
+  return `<label class="f"><span>${esc(l)}</span>${ctl}</label>`;
+}
+function rowHtml(id, x, i) {
+  const R0 = ROWS[typeOf(id)];
+  return `<div class="pt imp-row" data-ri="${i == null ? '' : i}"><div class="hd"><b class="imp-rn">${R0.label} ${i == null ? '' : i + 1}</b><span class="sp"></span><button type="button" class="btn sm red" data-a="impRowDel">Remove</button></div>${rowCols(id).map(c => cell(c, x ? x[c[0]] : '')).join('')}</div>`;
+}
+function fixEditor(id, v) {
+  const f = FIELD_BY_ID[id] || { type: 'text', label: id }, t = f.type, ch = choicesFor(id, LISTS());
+  let input;
+  if (ch) {
+    const cur = snapChoice(Array.isArray(v) ? v[0] : v, ch);
+    input = ch.length <= 3
+      ? `<div class="seg" role="group" aria-label="${esc(f.label)}">${ch.map(([val, lab]) => `<button type="button" class="${cur === val ? 'on' : ''}" aria-pressed="${cur === val}" data-a="impFixPick" data-id="${id}" data-v="${esc(val)}">${esc(lab)}</button>`).join('')}</div>`
+      : `<select data-impfix aria-label="${esc(f.label)}">${opt('', 'Choose…', cur)}${ch.map(([val, lab]) => opt(val, lab, cur)).join('')}</select>${v && !cur ? `<small>The file said “${esc(String(v))}”, which isn’t one of the choices.</small>` : ''}`;
+  } else if (id === 'start') input = `<input type="datetime-local" data-impfix aria-label="${esc(f.label)}" value="${esc(String(v || '').slice(0, 16))}">`;
+  else if (id === 'duration') { const d = parseDuration(v) || { val: '', unit: 'hours' }; input = `<div class="g2"><input data-impfix type="number" inputmode="decimal" min="0" step="0.25" aria-label="How long" value="${esc(String(d.val))}"><select data-impunit aria-label="Unit">${['hours', 'days', 'weeks'].map(u => opt(u, u, d.unit)).join('')}</select></div>`; }
+  else if (t === 'yesno') input = `<div class="seg" role="group" aria-label="${esc(f.label)}"><button type="button" data-a="impFixYN" data-id="${id}" data-v="Yes">Yes</button><button type="button" data-a="impFixYN" data-id="${id}" data-v="No">No</button></div>`;
+  else if (id === 'loto.energy') input = '<p class="small">Pick Electrical or Piping / valve for each point: tap Fix on “LOTO / isolation points”. You can also change it on the LOTO screen after you open the draft.</p>';
+  else if (t === 'system') input = '<p class="small">Change the systems on the Systems screen after you open the draft.</p>';
+  else if (ROWS[t]) { const rows = Array.isArray(v) && v.length ? v : [null]; input = `<div data-impfix-rows="${id}">${rows.map((x, i) => rowHtml(id, x, i)).join('')}</div><template data-imprt>${rowHtml(id, null, null)}</template><button type="button" class="btn sm" data-a="impRowAdd">${ROWS[t].add}</button>`; }
+  else if (id === 'req.phone') input = `<input data-impfix type="tel" inputmode="tel" autocomplete="off" aria-label="${esc(f.label)}" value="${esc(String(v || ''))}">`;
+  else if (id === 'title') input = `<textarea class="one" data-impfix data-oneline rows="1" aria-label="${esc(f.label)}">${esc(String(v || ''))}</textarea>`;
+  else if (t === 'longtext' || t === 'list') { const text = Array.isArray(v) ? v.join('\n') : String(v || ''); input = `<textarea data-impfix rows="3" aria-label="${esc(f.label)}">${esc(text)}</textarea>`; }
+  else input = `<input data-impfix autocomplete="off" ${LIST_FOR[id] ? `list="${LIST_FOR[id]}"` : ''} aria-label="${esc(f.label)}" value="${esc(String(v || ''))}">`;
+  const help = t === 'list' ? 'One per line' : LIST_FOR[id] ? 'Start typing to pick from the project directory.' : '';
+  const save = t === 'yesno' || t === 'system' || id === 'loto.energy' || (ch && ch.length <= 3) ? '' : `<button class="btn sm pri" data-a="impFixSave" data-id="${id}">Save</button>`;
+  return `<div class="imp-fix">${help ? `<small>${esc(help)}</small>` : ''}${input}<p class="imp-err" role="alert"></p><div class="bar">${save}<button class="btn sm" data-a="impFixCancel">Cancel</button></div>${datalists()}</div>`;
+}
+/** Read the open Fix editor into a value (rows keep fields the editor doesn't show, e.g. a step's source). */
+function readFix(root, id) {
+  const t = typeOf(id), box = root.querySelector('.imp-fix');
+  if (!box) return '';
+  if (ROWS[t]) {
+    const orig = (() => { const s = I(), d = (s.decisions || {})[id]; return (d && d.action === 'fix' ? d.value : s.result.fields[id].value) || []; })();
+    return [...box.querySelectorAll('[data-impfix-rows] .imp-row')].map(row => {
+      const base = row.dataset.ri !== '' && orig[+row.dataset.ri] ? { ...orig[+row.dataset.ri] } : t === 'steps' ? { src: 'file' } : {};
+      row.querySelectorAll('[data-c]').forEach(el => { base[el.dataset.c] = el.value; });
+      return base;
+    });
+  }
+  const el = box.querySelector('[data-impfix]'), val = el ? el.value : '';
+  if (id === 'duration') { const u = box.querySelector('[data-impunit]'); return val ? `${val} ${u ? u.value : 'hours'}` : ''; }
+  return val;
+}
+/** Kept for the old typed format (tests, saved drafts): "a | b | c" lines to rows. */
 function parseFix(id, text) {
-  const t = (FIELD_BY_ID[id] || {}).type, L = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean), cut = l => l.split('|').map(x => x.trim());
-  if (t === 'points') return L.map(l => { const [equip, point, type, affected] = cut(l); return { equip: equip || '', point: point || '', type: /pip|valve|water|gas/i.test(type || '') ? 'Piping / valve' : /elec/i.test(type || '') ? 'Electrical' : type || '', affected: affected || '' }; });
+  const t = typeOf(id), L = String(text || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean), cut = l => l.split('|').map(x => x.trim());
+  if (t === 'points') return L.map(l => { const [equip, point, type, affected] = cut(l); return { equip: equip || '', point: point || '', type: snapEnergy(type) || type || '', affected: affected || '' }; });
   if (t === 'steps') return L.map(l => { const [desc, dur] = cut(l); return { desc, dur: dur || '', src: 'file' }; });
   if (t === 'impacts') return L.map(l => { const m = /^(planned|potential)\s*:\s*/i.exec(l), rest = m ? l.slice(m[0].length) : l, [impact, mitigation] = cut(rest); return { kind: m && /pot/i.test(m[1]) ? 'Potential' : 'Planned', impact, mitigation: mitigation || '' }; });
   if (t === 'people') return L.map(l => { const [name, title, company] = cut(l); return { name, title: title || '', company: company || '' }; });
   if (t === 'list') return L;
   if (id === 'start') return String(text || '').slice(0, 16);
   return String(text || '').trim();
+}
+function renumberRows(list) { if (list) list.querySelectorAll('.imp-row .imp-rn').forEach((el, i) => { el.textContent = el.textContent.replace(/\s*\d*$/, ' ' + (i + 1)); }); }
+const showErr = (root, msg) => { const e = root.querySelector('.imp-fix .imp-err'); if (e) e.textContent = msg; else toast(msg); };
+/** Typing a known person's name in a row fills a blank title, company (and phone) from the directory. */
+export function importRowInput(t) {
+  if (!t || t.dataset.c !== 'name') return;
+  const row = t.closest('.imp-row'), p = personByName(t.value); if (!row || !p) return;
+  for (const k of ['title', 'company', 'phone']) { const el = row.querySelector(`[data-c="${k}"]`); if (el && !el.value.trim() && p[k]) el.value = p[k]; }
 }
 
 function vCheck() {
@@ -185,6 +266,7 @@ async function finish() {
   const prev = (q.meta.importReview && q.meta.importReview.decisions) || {}, fresh = Object.fromEntries(Object.entries(s.decisions || {}).filter(([id, d]) => JSON.stringify(prev[id]) !== JSON.stringify(d)));
   const { record } = applyResult(r, fresh, q.record, newRecord());
   q.record = ensureX(R.parseRecord(record));
+  const cleared = sanitizeImported(q.record, LISTS()); // backstop for every path (GNE-template fast path, resumed drafts)
   if (r.r4 && r.r4.project) { const p = cfg().projects.find(x => x.id === r.r4.project || x.label.startsWith(r.r4.project)); if (p) { q.project = p.id; if (!q.record.bldg) q.record.bldg = p.bldg; } }
   const slim = { ...r, unmapped: r.unmapped.slice(0, 100) };
   q.meta.importReview = { result: slim, decisions: s.decisions, done: !gatePending({ result: r, decisions: s.decisions }).length, at: new Date().toISOString() };
@@ -200,7 +282,8 @@ async function finish() {
   await saveReq(S.draft);
   if (s.split && r.split) for (const sec of r.split.sections.slice(1)) { const o = normReq({}); o.project = q.project; o.record.title = sec.title; o.record.req = clone(q.record.req); o.files = q.files.filter(f => f.source); o.history.push({ at: new Date().toISOString(), by: S.uid || '', what: `Split from ${r.meta.name}` }); await saveReq(o); }
   S.imp = { phase: 'done' }; if (location.hash !== '#e-' + q.id) location.hash = '#e-' + q.id; else render();
-  toast(gatePending(q.meta.importReview).length ? 'Saved. Confirm the remaining safety items before you submit.' : 'Imported. Check each screen, then submit.');
+  toast(cleared.length ? `Imported. Pick from the list on the form: ${cleared.join('; ')} (the file’s words weren’t one of the choices).`
+    : gatePending(q.meta.importReview).length ? 'Saved. Confirm the remaining safety items before you submit.' : 'Imported. Check each screen, then submit.');
 }
 
 /** Resume the check from a draft ("Continue checking what we found"). */
@@ -222,20 +305,38 @@ export function importAction(a, b, root) {
   if (a === 'impDec') {
     const f = s.result.fields[id];
     if (f.safetyCritical && activeSafety(s.result) !== id && !decided(id)) { toast('Confirm the safety item above first.'); return true; }
-    dec(id, { action: b.dataset.v }); s.fix = null; render();
+    if (b.dataset.v === 'use') {
+      const c = checkImport(id, f.value, f.normalized);
+      if (!c.ok) { s.fix = id; render(); showErr(root, c.msg); const el = root.querySelector('.imp-fix [data-impfix], .imp-fix [data-c], .imp-fix .seg button'); if (el) el.focus(); return true; }
+      // a near spelling ("high", "new scope") goes in as the form's value
+      dec(id, JSON.stringify(c.value) === JSON.stringify(f.value) ? { action: 'use' } : { action: 'fix', value: c.value, normalized: c.normalized ?? f.normalized, auto: 'matched to the form' });
+    } else dec(id, { action: b.dataset.v });
+    s.fix = null; render();
     const nx = activeSafety(s.result); if (f.safetyCritical && nx) { const el = document.getElementById('impc-' + nx.replace(/\./g, '-')); if (el) el.scrollIntoView({ block: 'center' }); }
     return true;
   }
   if (a === 'impFix') { const f = s.result.fields[id]; if (f.safetyCritical && activeSafety(s.result) !== id && !decided(id) && f.status !== 'not_found') { toast('Confirm the safety item above first.'); return true; } s.fix = id; render(); const el = root.querySelector('[data-impfix]'); if (el) el.focus(); return true; }
   if (a === 'impFixCancel') { s.fix = null; render(); return true; }
-  if (a === 'impFixYN') { dec(id, { action: 'fix', value: b.dataset.v }); s.fix = null; render(); return true; }
+  if (a === 'impFixYN' || a === 'impFixPick') { const c = checkImport(id, b.dataset.v); if (!c.ok) { showErr(root, c.msg); return true; } dec(id, { action: 'fix', value: c.value }); s.fix = null; render(); return true; }
   if (a === 'impFixSave') {
-    const el = root.querySelector('[data-impfix]'), v = parseFix(id, el ? el.value : '');
-    if (v === '' || (Array.isArray(v) && !v.length)) { toast('Type a value, or tap Skip.'); return true; }
-    const norm = id === 'duration' ? (() => { const m = /([\d.]+)\s*(hour|hr|day|week|min)/i.exec(v); return m ? { val: /min/i.test(m[2]) ? +m[1] / 60 : +m[1], unit: /day/i.test(m[2]) ? 'days' : /week/i.test(m[2]) ? 'weeks' : 'hours' } : undefined; })() : undefined;
-    dec(id, { action: 'fix', value: v, normalized: norm }); s.fix = null; render(); return true;
+    const c = checkImport(id, readFix(root, id));
+    if (!c.ok) { showErr(root, c.msg); return true; }
+    dec(id, { action: 'fix', value: c.value, normalized: c.normalized }); s.fix = null; render(); return true;
   }
-  if (a === 'impAllGreen') { for (const k of offeredIds(s.result)) { const f = s.result.fields[k]; if (!f.safetyCritical && colorOf(f) === 'green' && !decided(k) && !(s.conflicts || []).some(c => c.id === k)) dec(k, { action: 'use' }); } render(); return true; }
+  if (a === 'impRowAdd') {
+    const box = b.closest('.imp-fix'), list = box && box.querySelector('[data-impfix-rows]'), tpl = box && box.querySelector('template[data-imprt]');
+    if (list && tpl) { list.appendChild(tpl.content.cloneNode(true)); renumberRows(list); const last = list.lastElementChild; const el = last && last.querySelector('[data-c]'); if (el) el.focus(); }
+    return true;
+  }
+  if (a === 'impRowDel') { const row = b.closest('.imp-row'), list = row && row.parentElement; if (row) { row.remove(); renumberRows(list); } return true; }
+  if (a === 'impAllGreen') {
+    for (const k of offeredIds(s.result)) {
+      const f = s.result.fields[k]; if (f.safetyCritical || colorOf(f) !== 'green' || decided(k) || (s.conflicts || []).some(c => c.id === k)) continue;
+      const c = checkImport(k, f.value, f.normalized); if (!c.ok) continue; // left for the foreman to pick
+      dec(k, JSON.stringify(c.value) === JSON.stringify(f.value) ? { action: 'use' } : { action: 'fix', value: c.value, normalized: c.normalized ?? f.normalized, auto: 'matched to the form' });
+    }
+    render(); return true;
+  }
   if (a === 'impWhere') { s.where = id; render(); return true; } // render() draws the page (drawWhere)
   if (a === 'impWhereClose') { s.where = null; render(); return true; }
   if (a === 'impWt') { s.wt = s.wt === id ? '' : id; render(); return true; }

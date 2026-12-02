@@ -9,7 +9,7 @@ import { buildDirectory, suggest, groupOf, phoneForName, NO_SUGGEST } from '../c
 const TYPES = new Set(['text', 'tel', 'email', 'search']);
 let dir = null, dirFor = '', dirCfg = null, box = null, cur = null, hideT = 0, list = [], filling = false;
 
-const usable = t => t && t.tagName === 'INPUT' && TYPES.has(t.type) && t.dataset.k && !NO_SUGGEST.test(t.dataset.k) && S.draft && !t.disabled && !t.readOnly;
+const usable = t => t && ((t.tagName === 'INPUT' && TYPES.has(t.type)) || (t.tagName === 'TEXTAREA' && t.dataset.oneline !== undefined)) && t.dataset.k && !NO_SUGGEST.test(t.dataset.k) && S.draft && !t.disabled && !t.readOnly;
 const get = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
 
 function directory() {

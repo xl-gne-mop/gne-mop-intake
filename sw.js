@@ -1,7 +1,7 @@
 // GNE MOP Intake service worker (hand-written). The build fills CACHE and PRECACHE.
 // - App shell + vendor files: precached, served cache-first (the app works with no signal).
 // - Google, Smartsheet and Worker calls: other origins, never intercepted (network-only).
-const CACHE = 'mop-shell-cf9b00430f95f189';
+const CACHE = 'mop-shell-9105e7a0550e4566';
 const PRECACHE = [
  "./",
  "./config.js",
@@ -61,6 +61,7 @@ const PRECACHE = [
  "./src/import/anymop/pilot.js",
  "./src/import/anymop/r4.js",
  "./src/import/anymop/synonyms.js",
+ "./src/import/anymop/validate.js",
  "./src/import/anymop/worker.js",
  "./src/import/anymop/xml.js",
  "./src/import/anymop/zip.js",
@@ -86,6 +87,7 @@ const PRECACHE = [
  "./src/rules/emergency.js",
  "./src/rules/failureModes.js",
  "./src/rules/fixes.js",
+ "./src/rules/jllType.js",
  "./src/rules/permits.js",
  "./src/rules/review-settings.js",
  "./src/rules/review.js",
@@ -116,6 +118,7 @@ const PRECACHE = [
  "./src/ui/app.css",
  "./src/ui/app.js",
  "./src/ui/autocomplete.js",
+ "./src/ui/autosize.js",
  "./src/ui/backupBox.js",
  "./src/ui/banner.js",
  "./src/ui/board.js",

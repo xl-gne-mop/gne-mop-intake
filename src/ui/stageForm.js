@@ -40,6 +40,11 @@ export function stageForm(q) {
   return `<fieldset class="stageform"><legend>Next: ${esc(STAGE_NAMES[n - 1])}</legend>${b}<div class="wnav"><button class="btn pri" type="button" data-a="adv">Move to ${esc(STAGE_NAMES[n - 1])}</button></div></fieldset>`;
 }
 
+/* The JLL panel folds open and shut (pilot feedback 12/02/26). It starts open until the request goes out for approval
+   (stage 6), when the JLL request is normally in; a tap to open or close it is kept while the app is open. */
+const jllOpen = new Map();
+if (typeof document !== 'undefined') document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.jllp) jllOpen.set(d.dataset.jllp, d.open); }, true);
+
 /** JLL Assist / LOTO values, one Copy button each (nothing is ever sent to gne.quickbase.com by the app). */
 export function jllPanel(q) {
   const rec = outRecord(q), p = proj(q.project) || {}, r = rec, ld = R.lead(r, now(), cfg().rules), s = R.startOf(r), e = R.endOf(r);
@@ -49,9 +54,10 @@ export function jllPanel(q) {
     ['Location of affected areas', [...new Set(pts.flatMap(x => R.lines(x.affected)))].join('; ')], ['Date of action', s ? fS(s) + ' ' + R.fTime(s) : ''], ['Date to remove', e ? fS(e) + ' ' + R.fTime(e) : ''],
     ...pts.slice(0, cfg().rules.jllMaxLines).flatMap((x, i) => [[`LOTO ${i + 1} equipment`, x.equip], [`LOTO ${i + 1} tag / circuit`, x.point]])];
   const u = R.jllPrefillUrl(rec, p, now(), cfg().rules);
-  return `<h3>JLL Assist / LOTO request</h3><p class="small">Open the JLL page and copy each value across. A person reviews them and clicks Save on the JLL page. Attach the MOP there.</p>
+  const open = jllOpen.has(q.id) ? jllOpen.get(q.id) : (q.stage || 0) < 6;
+  return `<details class="jllp" data-jllp="${esc(q.id)}" ${open ? 'open' : ''}><summary><b>JLL Assist / LOTO request</b><span class="small">${esc(r.sup.jllType || 'values to copy')}</span></summary><p class="small">Open the JLL page and copy each value across. A person reviews them and clicks Save on the JLL page. Attach the MOP there.</p>
    <div class="copyrows">${rows.map(([k, v], i) => `<div class="copyrow"><span><span class="small">${esc(k)}</span><br><span id="jv${i}">${esc(v || '–')}</span></span><button class="btn sm" type="button" data-a="copyf" data-copy="jv${i}">Copy</button></div>`).join('')}</div>
    ${pts.length > cfg().rules.jllMaxLines ? `<p class="note">${pts.length} points: submit ${Math.ceil(pts.length / cfg().rules.jllMaxLines)} linked requests of up to ${cfg().rules.jllMaxLines}.</p>` : ''}
    <details><summary>Whole packet</summary><pre class="pk">${esc(jllText(q))}</pre></details>
-   <div class="bar"><button class="btn sm" type="button" data-a="copyjll">Copy packet</button>${u ? `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open pre-filled JLL form</a>` : ''}</div>`;
+   <div class="bar"><button class="btn sm" type="button" data-a="copyjll">Copy packet</button>${u ? `<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Open pre-filled JLL form</a>` : ''}</div></details>`;
 }

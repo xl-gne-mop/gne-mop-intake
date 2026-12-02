@@ -18,6 +18,7 @@ import { saveFile } from '../util/download.js';
 import { signOut } from '../auth/signout.js';
 import { buildReport } from '../support/report.js';
 import { countOutbox } from '../store/outbox.js';
+import { jllTypeFor, followJllType } from '../rules/jllType.js';
 import { exportBackup } from '../store/backup.js';
 import { tok, autoPick, libForImpact, addLibImpacts } from '../lib/library.js';
 import { canSkip } from './screens.js';
@@ -30,7 +31,7 @@ import { applyAddon, reviewGate, personFor } from '../rules/review.js';
 import { findTags } from '../dictation/parse.js';
 import { sendSug, dismissSuggestion } from '../library/suggest.js';
 import { companyAction } from './companies.js';
-import { openImport, openShared, importAction, readAny, suggestLabel, resumeImport, drawWhere } from './importAny.js';
+import { openImport, openShared, importAction, readAny, suggestLabel, resumeImport, drawWhere, importRowInput } from './importAny.js';
 import { ledFrom, libPublish, libSaveDraft, markReviewed } from '../library/editor.js';
 import { PILOT_COLS, pilotRows, csv, setPilot, PILOT_NEEDS_IDS } from '../pilot/log.js';
 
@@ -56,6 +57,7 @@ function route(){const h=location.hash.slice(1);
  render();window.scrollTo(0,0)}
 function wireEvents(){window.addEventListener('hashchange',route);
 app.addEventListener('input',e=>{const t=e.target;S.lastAct=Date.now();
+ if(t.dataset.c!==undefined&&t.closest('.imp-fix')){importRowInput(t);return}
  if(t.dataset.le&&S.ledit){S.ledit[t.dataset.le]=t.type==='checkbox'?t.checked:t.value;return}
  if(t.dataset.sug!==undefined&&S.sug){S.sug.text=t.value;return}
  if(t.dataset.k&&S.draft){const old=S.prevVal&&S.prevVal.k===t.dataset.k?S.prevVal.v:g(D(),t.dataset.k);if(!S.prevVal||S.prevVal.k!==t.dataset.k)S.prevVal={k:t.dataset.k,v:old};s_(D(),t.dataset.k,t.type==='checkbox'?t.checked:t.value);clearFlag(t.dataset.k,t.value);trackEdit(t.dataset.k,old,t.value);later();refreshGaps();if(t.type==='datetime-local'||t.dataset.k==='durVal'){const z=$('.zone');if(z&&S.step===2)z.outerHTML=leadHTML()}return}
@@ -104,7 +106,7 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)retu
  if(a==='go'){const to=Math.max(0,Math.min(9,i)),fwd=to===S.step+1;S.step=to;onArrive(S.step);
   if(fwd){const sk=[];while(S.step<9&&canSkip(S.step)){sk.push(STEPS[S.step]);S.step++;onArrive(S.step)}if(sk.length)setTimeout(()=>toast(`Tier 1: ${sk.join(', ')} filled from the library and skipped. Tap them above to check.`),50)}
   saveDraft();render();window.scrollTo(0,0);return}
- if(a==='seg'){const p=b.dataset.p,old=g(D(),p),v=b.dataset.v;s_(D(),p,v);delete D().x.flags[p];trackEdit(p,old,v);if(p==='loto.needed'&&v==='Yes'&&!D().loto.points.length){D().loto.points.push(NEU.points());S.openPt=0}return rr()}
+ if(a==='seg'){const p=b.dataset.p,old=g(D(),p),v=b.dataset.v,jt=jllTypeFor(D());s_(D(),p,v);if(p==='loto.needed'||p==='sup.jll')followJllType(D(),jt);delete D().x.flags[p];trackEdit(p,old,v);if(p==='loto.needed'&&v==='Yes'&&!D().loto.points.length){D().loto.points.push(NEU.points());S.openPt=0}return rr()}
  if(a==='dk'){const p=b.dataset.p,r=D();if(r.x.flags[p])delete r.x.flags[p];else{r.x.flags[p]=true;if(!b.classList.contains('chip'))s_(r,p,'')}return rr()}
  if(a==='insHold'){const r=D(),el=r.loto.points.some(p=>p.type==='Electrical');if(insStep(workIdx(r),el?HOLD_E_T:HOLD_P_T,'5 mins'))toast('Hold point added before the work step.');return rr()}
  if(a==='insTest'){const r=D(),h=r.steps.findIndex(x=>/HOLD POINT/i.test(x.desc)),w=workIdx(r);if(insStep(h>=0&&h<w?h:w,TEST_T,'10 mins'))toast('Voltage test added.');return rr()}
